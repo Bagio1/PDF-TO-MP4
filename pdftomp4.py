@@ -6,21 +6,26 @@ Each page displays for 5 seconds
 """
 
 import os
-import sys
 import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox
-from pathlib import Path
 from pdf2image import convert_from_path
 import cv2
 import numpy as np
 from tqdm import tqdm
 
 
-def pdf_to_mp4(pdf_path, output_path="output.mp4", seconds_per_page=5, fps=30, resolution=(1920, 1080)):
+def pdf_to_mp4(
+    pdf_path,
+    output_path="output.mp4",
+    seconds_per_page=5,
+    fps=30,
+    resolution=(1920, 1080),
+):
     """
     Convert PDF to MP4 video
-    
+
+
     Args:
         pdf_path: Path to PDF file
         output_path: Output MP4 file path
@@ -28,38 +33,39 @@ def pdf_to_mp4(pdf_path, output_path="output.mp4", seconds_per_page=5, fps=30, r
         fps: Frames per second (default: 30)
         resolution: Video resolution as (width, height) (default: 1920x1080)
     """
-    
+
     if not os.path.exists(pdf_path):
         raise FileNotFoundError(f"PDF file not found: {pdf_path}")
-    
+
     try:
         images = convert_from_path(pdf_path, dpi=150)
     except Exception as exc:
         message = (
             "Unable to convert PDF. Poppler is required by pdf2image.\n"
             "Please install Poppler and add its bin folder to your PATH.\n\n"
-            "Download Windows Poppler binaries from: https://github.com/oschwartz10612/poppler-windows/releases"
+            "Download Windows Poppler binaries from: "
+            "https://github.com/oschwartz10612/poppler-windows/releases"
         )
-        if hasattr(exc, '__str__') and 'Unable to get page count' in str(exc):
+        if hasattr(exc, "__str__") and "Unable to get page count" in str(exc):
             raise RuntimeError(message) from exc
         raise RuntimeError(f"Error converting PDF: {exc}\n\n{message}") from exc
-    
-    fourcc = cv2.VideoWriter_fourcc(*'mp4v')
+
+    fourcc = cv2.VideoWriter_fourcc(*"mp4v")
     out = cv2.VideoWriter(output_path, fourcc, fps, resolution)
-    
+
     total_frames = len(images) * fps * seconds_per_page
     frame_count = 0
-    
+
     with tqdm(total=total_frames, desc="Rendering frames") as pbar:
         for image in images:
             image_cv = cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)
             resized_image = cv2.resize(image_cv, resolution)
-            
+
             for _ in range(fps * seconds_per_page):
                 out.write(resized_image)
                 frame_count += 1
                 pbar.update(1)
-    
+
     out.release()
     return {
         "output_path": output_path,
@@ -81,8 +87,7 @@ def create_gui():
 
     def choose_pdf():
         path = filedialog.askopenfilename(
-            title="Select a PDF file",
-            filetypes=[("PDF files", "*.pdf")]
+            title="Select a PDF file", filetypes=[("PDF files", "*.pdf")]
         )
         if path:
             pdf_path_var.set(path)
@@ -92,7 +97,7 @@ def create_gui():
             defaultextension=".mp4",
             filetypes=[("MP4 video", "*.mp4")],
             title="Save MP4 as",
-            initialfile="output.mp4"
+            initialfile="output.mp4",
         )
         if path:
             output_path_var.set(path)
@@ -110,7 +115,7 @@ def create_gui():
             "Conversion Complete",
             f"Video created successfully:\n{result['output_path']}\n"
             f"Pages: {result['page_count']}\n"
-            f"Duration: {result['duration_seconds']} seconds"
+            f"Duration: {result['duration_seconds']} seconds",
         )
 
     def on_error(error):
@@ -138,28 +143,44 @@ def create_gui():
 
         threading.Thread(target=worker, daemon=True).start()
 
-    tk.Label(root, text="PDF to MP4 Converter", font=("Segoe UI", 16, "bold")).pack(pady=(12, 6))
+    tk.Label(root, text="PDF to MP4 Converter", font=("Segoe UI", 16, "bold")).pack(
+        pady=(12, 6)
+    )
 
     frame = tk.Frame(root)
     frame.pack(padx=16, pady=8, fill=tk.X)
 
-    tk.Label(frame, text="PDF file:", width=12, anchor="w").grid(row=0, column=0, sticky="w")
-    tk.Entry(frame, textvariable=pdf_path_var, width=40).grid(row=0, column=1, padx=(0, 8), sticky="w")
+    tk.Label(frame, text="PDF file:", width=12, anchor="w").grid(
+        row=0, column=0, sticky="w"
+    )
+    tk.Entry(frame, textvariable=pdf_path_var, width=40).grid(
+        row=0, column=1, padx=(0, 8), sticky="w"
+    )
     browse_pdf_button = tk.Button(frame, text="Browse…", width=10, command=choose_pdf)
     browse_pdf_button.grid(row=0, column=2)
 
-    tk.Label(frame, text="Output MP4:", width=12, anchor="w").grid(row=1, column=0, sticky="w", pady=(8, 0))
-    tk.Entry(frame, textvariable=output_path_var, width=40).grid(row=1, column=1, padx=(0, 8), sticky="w", pady=(8, 0))
-    browse_output_button = tk.Button(frame, text="Save As…", width=10, command=choose_output)
+    tk.Label(frame, text="Output MP4:", width=12, anchor="w").grid(
+        row=1, column=0, sticky="w", pady=(8, 0)
+    )
+    tk.Entry(frame, textvariable=output_path_var, width=40).grid(
+        row=1, column=1, padx=(0, 8), sticky="w", pady=(8, 0)
+    )
+    browse_output_button = tk.Button(
+        frame, text="Save As…", width=10, command=choose_output
+    )
     browse_output_button.grid(row=1, column=2, pady=(8, 0))
 
-    convert_button = tk.Button(root, text="Convert to MP4", width=30, command=convert_pdf)
+    convert_button = tk.Button(
+        root, text="Convert to MP4", width=30, command=convert_pdf
+    )
     convert_button.pack(pady=(12, 8))
 
     status_label = tk.Label(root, textvariable=status_var, anchor="w")
     status_label.pack(fill=tk.X, padx=16)
 
-    tk.Label(root, text="Note: Install Poppler and add its bin folder to PATH.", fg="gray").pack(pady=(8, 0))
+    tk.Label(
+        root, text="Note: Install Poppler and add its bin folder to PATH.", fg="gray"
+    ).pack(pady=(8, 0))
 
     root.mainloop()
 
